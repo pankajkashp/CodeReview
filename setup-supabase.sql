@@ -18,6 +18,9 @@ CREATE TABLE IF NOT EXISTS reviews (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS language TEXT;
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS file_name TEXT;
+
 -- Optional index to speed up user history queries
 CREATE INDEX IF NOT EXISTS reviews_user_created_at_idx
   ON reviews (user_id, created_at DESC);
@@ -40,6 +43,25 @@ DROP POLICY IF EXISTS "Users can delete own reviews" ON reviews;
 CREATE POLICY "Users can delete own reviews" ON reviews
   FOR DELETE USING (auth.uid() = user_id);
 
+CREATE TABLE IF NOT EXISTS review_requests (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS review_requests_user_created_at_idx
+  ON review_requests (user_id, created_at DESC);
+
+ALTER TABLE review_requests ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can read own review requests" ON review_requests;
+CREATE POLICY "Users can read own review requests" ON review_requests
+  FOR SELECT USING (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can insert own review requests" ON review_requests;
+CREATE POLICY "Users can insert own review requests" ON review_requests
+  FOR INSERT WITH CHECK (auth.uid() = user_id);
+
 -- 6. Create profile image bucket
 INSERT INTO storage.buckets (id, name, public)
 VALUES ('codereview', 'codereview', true)
@@ -53,6 +75,7 @@ CREATE POLICY "Authenticated users can upload codereview files" ON storage.objec
   FOR INSERT WITH CHECK (
     bucket_id = 'codereview'
     AND auth.role() = 'authenticated'
+    AND (storage.foldername(name))[1] = auth.uid()::text
   );
 
 -- 8. Storage policy: public read access for avatar images
@@ -66,6 +89,7 @@ CREATE POLICY "Authenticated users can update codereview files" ON storage.objec
   FOR UPDATE USING (
     bucket_id = 'codereview'
     AND auth.role() = 'authenticated'
+    AND (storage.foldername(name))[1] = auth.uid()::text
   );
 
 -- 10. Storage policy: authenticated users can delete their avatar files
@@ -74,4 +98,5 @@ CREATE POLICY "Authenticated users can delete codereview files" ON storage.objec
   FOR DELETE USING (
     bucket_id = 'codereview'
     AND auth.role() = 'authenticated'
+    AND (storage.foldername(name))[1] = auth.uid()::text
   );

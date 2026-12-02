@@ -61,7 +61,7 @@ class AnalyticsErrorBoundary extends React.Component {
   }
 }
 
-export function Analytics({ analysis = {}, originalCode = "", onBackToDashboard }) {
+export function Analytics({ analysis = {}, originalCode = "", language = null, onBackToDashboard }) {
   const [copyState, setCopyState] = React.useState("");
   const copyTimerRef = React.useRef(null);
 
@@ -71,7 +71,7 @@ export function Analytics({ analysis = {}, originalCode = "", onBackToDashboard 
 
   const model = React.useMemo(() => {
     try {
-      return buildAnalysisViewModel({ analysis: { ...analysis, originalCode }, originalCode });
+      return buildAnalysisViewModel({ analysis: { ...analysis, originalCode }, originalCode, language });
     } catch (err) {
       console.error("[Analytics] Error in buildAnalysisViewModel:", err);
       const safeScore = Number.isFinite(Number(analysis?.score)) ? Number(analysis.score) : 75;
@@ -84,7 +84,7 @@ export function Analytics({ analysis = {}, originalCode = "", onBackToDashboard 
         diff: { identical: true, hasChanges: false, hunks: [], alignedRows: [] }, feedback: null, explanationTabs: [], analysis
       };
     }
-  }, [analysis, originalCode]);
+  }, [analysis, originalCode, language]);
 
   const copyToClipboard = async (text, label) => {
     const cleanText = String(text || "").trim();

@@ -4,4 +4,3 @@ dist/
 .env
 .env.local
 npm-debug.log*
-PROJECT_GUIDE.md

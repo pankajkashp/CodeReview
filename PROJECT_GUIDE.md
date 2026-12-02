@@ -11,11 +11,11 @@ This guide maps the platform's architectural components for rapid maintenance an
 - **Key States:** `user` (auth session), `location.pathname` (routing).
 - **Views:** Landing, About, Dashboard/Engine.
 
-### 2. The Landing Zone (`src/components/Hero.jsx`)
+### 2. The Landing Zone (`src/components/layout/Hero.jsx`)
 - **Aesthetic:** "Crimson & Carbon" minimalist design.
 - **Elements:** Pulsing Diamond logo, high-impact "Deep Logic Review" typography.
 
-### 3. The Forge (`src/components/CodeIntegrityEngine.jsx`)
+### 3. The Forge (`src/components/dashboard/CodeIntegrityEngine.jsx`)
 - **Role:** Main developer workspace.
 - **Layout:** Full-width code editor with a **Horizontal Live Intelligence Bar** below.
 - **Panels:**
@@ -23,7 +23,7 @@ This guide maps the platform's architectural components for rapid maintenance an
   - **Intelligence (Analytics):** Side-by-side comparison of "Legacy" vs "Refactored" code.
   - **Complexity Analysis:** Tracks Time and Space complexity improvements ($O(n)$ optimization tracking).
 
-### 4. Mission Transparency (`src/components/About.jsx`)
+### 4. Mission Transparency (`src/pages/About.jsx`)
 - **Role:** Informational page explaining CodeSage's AI methodology.
 - **Aesthetic:** Glassmorphism cards with structured neural-scanning steps.
 
@@ -42,7 +42,7 @@ This guide maps the platform's architectural components for rapid maintenance an
 
 ## ⚙️ AI Engine Configuration (`reviewService.js`)
 
-- **Model:** Google Gemini Pro.
+- **Model:** `gemini-3.5-flash-lite` (primary), `gemini-3.6-flash` (fallback).
 - **Prompt Logic:** Uses a strictly defined JSON schema to ensure the AI returns structured analysis including:
   - `oldTimeComplexity` / `newTimeComplexity`
   - `oldSpaceComplexity` / `newSpaceComplexity`

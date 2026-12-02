@@ -8,7 +8,12 @@ import { analyzeCodeWithGemini } from "../reviewService.js";
 dotenv.config();
 
 const app = express();
-app.use(cors());
+
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || "http://localhost:5173,https://www.codesage.tech,https://codesage.tech")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+app.use(cors({ origin: allowedOrigins }));
 
 // Part 11: Sensible JSON payload limit for code review
 app.use(express.json({ limit: "256kb" }));
@@ -19,6 +24,38 @@ const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABA
 const supabaseServer = (supabaseUrl && supabaseAnonKey)
   ? createClient(supabaseUrl, supabaseAnonKey)
   : null;
+
+const SUPPORTED_LANGUAGES = ["javascript", "python", "cpp", "c", "java"];
+
+const RATE_LIMITS = [
+  { windowMs: 60 * 1000, max: Number(process.env.REVIEW_LIMIT_PER_MINUTE) || 5, label: "minute" },
+  { windowMs: 24 * 60 * 60 * 1000, max: Number(process.env.REVIEW_LIMIT_PER_DAY) || 50, label: "day" }
+];
+
+async function checkRateLimit(token) {
+  const userClient = createClient(supabaseUrl, supabaseAnonKey, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+
+  for (const limit of RATE_LIMITS) {
+    const since = new Date(Date.now() - limit.windowMs).toISOString();
+    const { count, error } = await userClient
+      .from("review_requests")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", since);
+
+    if (error) {
+      console.warn("[API REVIEW] Rate limit check skipped:", error.message);
+      return { userClient, limited: null };
+    }
+    if (count >= limit.max) {
+      return { userClient, limited: limit };
+    }
+  }
+
+  return { userClient, limited: null };
+}
 
 // Part 17: Fast Health Check Endpoints (Quick diagnostic without Gemini)
 app.get(["/api/health", "/api/review", "/"], (req, res) => {
@@ -92,7 +129,8 @@ app.post(["/api/review", "/"], async (req, res) => {
     const user = authData.user;
 
     // 2. Request Size & Input Validation
-    const { code } = req.body || {};
+    const { code, language: rawLanguage } = req.body || {};
+    const language = SUPPORTED_LANGUAGES.includes(rawLanguage) ? rawLanguage : null;
     if (!code || typeof code !== "string" || !code.trim()) {
       return res.status(400).json({
         success: false,
@@ -129,8 +167,26 @@ app.post(["/api/review", "/"], async (req, res) => {
       });
     }
 
-    // 4. Run AI Analysis (Immediate dispatch to Gemini, no rate limiting)
-    const result = await analyzeCodeWithGemini(code);
+    const { userClient, limited } = await checkRateLimit(token);
+    if (limited) {
+      return res.status(429).json({
+        success: false,
+        error: {
+          code: "RATE_LIMITED",
+          message: `You have reached the limit of ${limited.max} reviews per ${limited.label}. Please try again later.`,
+          retryable: false
+        }
+      });
+    }
+
+    const { error: logError } = await userClient
+      .from("review_requests")
+      .insert([{ user_id: user.id }]);
+    if (logError) {
+      console.warn("[API REVIEW] Could not log review request:", logError.message);
+    }
+
+    const result = await analyzeCodeWithGemini(code, language);
     const duration = Date.now() - reqStart;
     console.log(`[API REVIEW] ✅ Review completed for user ${user.id} (${duration}ms)`);
 

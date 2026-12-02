@@ -199,39 +199,6 @@ update the answer as you go`,
   }
 };
 
-const syntaxRules = {
-  javascript: {
-    comment: /\/\/.*$/gm,
-    string: /(`[^`]*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/g,
-    number: /\b\d+(?:\.\d+)?\b/g,
-    keyword: /\b(const|let|var|function|return|if|else|for|while|switch|case|break|continue|class|new|import|from|export|try|catch|throw|async|await|Map|Set|Array|Object|null|true|false)\b/g
-  },
-  python: {
-    comment: /#.*$/gm,
-    string: /("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/g,
-    number: /\b\d+(?:\.\d+)?\b/g,
-    keyword: /\b(def|return|if|elif|else|for|while|in|class|import|from|try|except|with|as|True|False|None|and|or|not|lambda|pass)\b/g
-  },
-  cpp: {
-    comment: /\/\/.*$/gm,
-    string: /(`[^`]*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/g,
-    number: /\b\d+(?:\.\d+)?\b/g,
-    keyword: /\b(int|long|double|float|bool|void|return|if|else|for|while|class|struct|auto|const|std|vector|map|set|unordered_map|string|include|using|namespace|true|false)\b/g
-  },
-  java: {
-    comment: /\/\/.*$/gm,
-    string: /(`[^`]*`|"(?:\\.|[^"\\])*")/g,
-    number: /\b\d+(?:\.\d+)?\b/g,
-    keyword: /\b(public|private|protected|class|static|void|return|if|else|for|while|new|import|package|true|false|null|final|int|double|float|boolean|String|System|out|println)\b/g
-  },
-  plain: {
-    comment: /$/gm,
-    string: /$/gm,
-    number: /$/gm,
-    keyword: /$/gm
-  }
-};
-
 function escapeHtml(text) {
   return String(text)
     .replaceAll("&", "&amp;")
@@ -730,9 +697,9 @@ function safeSyntaxHighlight(text, language = "javascript", inline = null, mode 
   };
 
   const kw = keywords[language] || keywords.javascript;
-  const num = /\b\d+(?:\.\d+)?\b/g;
+  const num = /(?<!&#)\b\d+(?:\.\d+)?\b/g;
   const str = /("([^"\\]|\\.)*"|'([^'\\]|\\.)*'|`([^`\\]|\\.)*`)/g;
-  const cmt = /(\/\/.*$|#.*$)/g;
+  const cmt = language === "python" ? /#.*$/g : /\/\/.*$/g;
 
   const tokens = [];
   let masked = String(text || "");
@@ -764,9 +731,9 @@ function syntaxHighlight(line, language = "javascript") {
   return safeSyntaxHighlight(line, language);
 }
 
-export function buildAnalysisViewModel({ analysis = {}, originalCode = "" }) {
+export function buildAnalysisViewModel({ analysis = {}, originalCode = "", language: languageOverride = null }) {
   const code = String(originalCode || "");
-  const language = detectLanguageLabel(code);
+  const language = languageOverride || detectLanguageLabel(code);
   const pattern = detectPattern(code);
   const rawImproved = typeof analysis.improvedCode === "string" ? analysis.improvedCode.trim() : "";
   const optimizedCode = rawImproved || code;
@@ -967,9 +934,9 @@ function HighlightedCode({ code = "", language = "javascript", status = "neutral
   );
 }
 
-function CodeComparisonHero({ model, onCopyOriginal, onCopyOptimized, copyState }) {
+function CodeComparisonHero({ model }) {
   const diff = model.diff || {};
-  const alignedRows = diff.alignedRows || [];
+  const alignedRows = React.useMemo(() => diff.alignedRows || [], [diff.alignedRows]);
   const isNoChanges = diff.identical || !diff.hasChanges || model.analysis?.hasImprovements === false;
 
   const origLineCount = (model.originalCode || "").split("\n").length;
@@ -1279,8 +1246,7 @@ function KeyFindingsSection({ findings = [], onJumpToHunk }) {
   );
 }
 
-function FullCodeView({ originalCode, optimizedCode, language, onCopyOriginal, onCopyOptimized, copyState, alignedRows = [] }) {
-  const origLines = String(originalCode || "").split("\n");
+function FullCodeView({ optimizedCode, language, onCopyOriginal, onCopyOptimized, copyState, alignedRows = [] }) {
   const optLines = String(optimizedCode || "").split("\n");
 
   // Map alignedRows by improved line number for precise changed/added line detection

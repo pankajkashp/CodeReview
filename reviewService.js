@@ -76,7 +76,7 @@ const REVIEW_SCHEMA = {
   ]
 };
 
-function normalizeReviewResult(result, originalCode = "") {
+export function normalizeReviewResult(result, originalCode = "") {
   const score = Number.isFinite(Number(result.score))
     ? Math.max(0, Math.min(100, Math.round(Number(result.score))))
     : 0;
@@ -149,7 +149,7 @@ function normalizeReviewResult(result, originalCode = "") {
   };
 }
 
-function extractJson(text) {
+export function extractJson(text) {
   const trimmed = String(text || "").trim();
 
   try {
@@ -166,7 +166,7 @@ function extractJson(text) {
   }
 }
 
-function parseGeminiError(err) {
+export function parseGeminiError(err) {
   const msg = err?.message || String(err);
   let status = 500;
   let cleanMessage = "Gemini analysis failed.";
@@ -183,7 +183,10 @@ function parseGeminiError(err) {
   } else if (msg.includes("500") || msg.includes("502") || msg.includes("fetch failed")) {
     status = 502;
     cleanMessage = "Temporary network error communicating with review service. Please try again.";
-  } else if (msg.includes("401") || msg.includes("API_KEY_INVALID") || msg.includes("not found")) {
+  } else if (msg.includes("404") || msg.toLowerCase().includes("not found")) {
+    status = 502;
+    cleanMessage = "The review model is currently unavailable. Please try again shortly.";
+  } else if (msg.includes("401") || msg.includes("API_KEY_INVALID")) {
     status = 401;
     cleanMessage = "Invalid or unconfigured AI service credentials.";
   } else if (msg.includes("403") || msg.includes("PERMISSION_DENIED")) {
@@ -202,31 +205,10 @@ function parseGeminiError(err) {
   return error;
 }
 
-function isTransientError(err) {
-  const msg = err?.message || String(err);
-  const status = err?.status;
-  return (
-    status === 504 ||
-    status === 429 ||
-    status === 500 ||
-    status === 502 ||
-    status === 503 ||
-    msg.includes("429") ||
-    msg.includes("500") ||
-    msg.includes("502") ||
-    msg.includes("503") ||
-    msg.includes("504") ||
-    msg.includes("timeout") ||
-    msg.includes("too long") ||
-    msg.includes("fetch failed") ||
-    msg.includes("high demand") ||
-    msg.includes("overloaded") ||
-    msg.includes("UNAVAILABLE") ||
-    msg.includes("RESOURCE_EXHAUSTED") ||
-    msg.includes("JSON") ||
-    msg.includes("Unterminated") ||
-    msg.includes("SyntaxError")
-  );
+const TRANSIENT_STATUSES = [429, 500, 502, 503, 504];
+
+export function isTransientError(parsedError) {
+  return TRANSIENT_STATUSES.includes(parsedError?.status);
 }
 
 const SYSTEM_INSTRUCTION = `You are a senior software architect doing a pragmatic, focused code review.
@@ -266,7 +248,7 @@ CONCISENESS:
 CRITICAL CODE PRESERVATION:
 - Never run destructive formatting on code. Preserve multiline formatting, newlines, and original indentation depth.`;
 
-export async function analyzeCodeWithGemini(code) {
+export async function analyzeCodeWithGemini(code, language = null) {
   const reqStart = Date.now();
   const apiKey = process.env.GEMINI_API_KEY;
 
@@ -292,12 +274,13 @@ export async function analyzeCodeWithGemini(code) {
     systemInstruction: SYSTEM_INSTRUCTION
   });
 
-  const prompt = `Review the following code:\n\n${code}`;
+  const languageLine = language ? `Language: ${language}\n` : "";
+  const prompt = `${languageLine}Review the following code:\n\n${code}`;
 
   // Maximum 2 models: Primary attempt + at most 1 Fallback attempt for transient/quota failures (Part 4 & 6)
   const candidateModels = [
-    { name: PRIMARY_MODEL, timeoutMs: 25000 },
-    { name: FALLBACK_MODEL, timeoutMs: 35000 }
+    { name: PRIMARY_MODEL, timeoutMs: 20000 },
+    { name: FALLBACK_MODEL, timeoutMs: 28000 }
   ];
   let lastError = null;
 
@@ -353,7 +336,7 @@ export async function analyzeCodeWithGemini(code) {
       }
 
       // If primary encountered a transient failure or 429 quota exhaustion, immediately invoke single fallback
-      if (!isFallback && isTransientError(err)) {
+      if (!isFallback && isTransientError(parsedError)) {
         console.log(`[API REVIEW] 🔄 Transient failure or quota limit on ${PRIMARY_MODEL}. Immediately invoking single fallback: ${FALLBACK_MODEL}...`);
         continue;
       }

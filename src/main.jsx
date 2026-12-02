@@ -1,6 +1,6 @@
 import React, { Suspense, lazy } from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import App from "./App.jsx";
 import "./styles/tokens.css";
 import "./styles/global.css";
@@ -50,6 +50,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
         <Route path="/confirm" element={<Confirm />} />
         <Route path="/about" element={<App />} />
         <Route path="/dashboard" element={<App />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>
   </BrowserRouter>

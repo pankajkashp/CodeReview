@@ -3,40 +3,9 @@ import supabase from "../lib/supabaseClient.js";
 import { useNavigate } from "react-router-dom";
 import "../styles/profile.css";
 import "../styles/login.css"; // Reuse form styles
+import { getRecordDetails } from "../lib/reviewRecord.js";
 
-function getRecordDetails(record) {
-  const result = record.result || {};
-  const findingsCount = Array.isArray(result.issues) ? result.issues.length : (result.findings?.length || 0);
-  const score = Number.isFinite(Number(result.score)) ? Number(result.score) : 80;
-
-  let lang = "JavaScript";
-  let fileName = "code_review.js";
-  const codeSnippet = String(record.code || "");
-  if (codeSnippet.includes("#include") || codeSnippet.includes("std::")) {
-    lang = "C++";
-    fileName = "inventory_manager.cpp";
-  } else if (codeSnippet.includes("def ") || (codeSnippet.includes("import ") && codeSnippet.includes(":"))) {
-    lang = "Python";
-    fileName = "metrics_processor.py";
-  } else if (codeSnippet.includes("public class ") || codeSnippet.includes("System.out.")) {
-    lang = "Java";
-    fileName = "UserService.java";
-  } else if (codeSnippet.includes("#include <stdio.h>") || codeSnippet.includes("char*")) {
-    lang = "C";
-    fileName = "config_parser.c";
-  } else if (codeSnippet.includes("calculateCartTotal") || codeSnippet.includes("cartItems")) {
-    lang = "JavaScript";
-    fileName = "cartService.js";
-  }
-
-  const dateStr = new Date(record.created_at).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric"
-  });
-
-  return { findingsCount, score, lang, fileName, dateStr };
-}
+const AVATAR_TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 
 export default function Profile() {
   const [user, setUser] = useState(null);
@@ -73,7 +42,7 @@ export default function Profile() {
     async function getProfile() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
-        navigate("/");
+        navigate("/login");
         return;
       }
       setUser(user);
@@ -85,7 +54,8 @@ export default function Profile() {
         .from("reviews")
         .select("*")
         .eq("user_id", user.id)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .limit(50);
 
       setHistory(records || []);
       setLoading(false);
@@ -117,8 +87,9 @@ export default function Profile() {
     setSuccess("");
 
     // Validate type
-    if (!file.type.startsWith('image/')) {
-      setError('Please upload an image file.');
+    const fileExt = AVATAR_TYPES[file.type];
+    if (!fileExt) {
+      setError('Please upload a PNG, JPG or WebP image.');
       return;
     }
 
@@ -130,8 +101,7 @@ export default function Profile() {
 
     try {
       setUploading(true);
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${user.id}-${Date.now()}.${fileExt}`;
+      const fileName = `${user.id}/avatar.${fileExt}`;
 
       // Upload to 'codereview' bucket
       const { error: uploadError } = await supabase.storage
@@ -149,9 +119,10 @@ export default function Profile() {
       }
 
       // Get Public URL
-      const { data: { publicUrl } } = supabase.storage
+      const { data: { publicUrl: baseUrl } } = supabase.storage
         .from('codereview')
         .getPublicUrl(fileName);
+      const publicUrl = `${baseUrl}?v=${Date.now()}`;
 
       setAvatarUrl(publicUrl);
 
@@ -227,7 +198,16 @@ export default function Profile() {
               {avatarUrl ? <img src={avatarUrl} alt="Avatar" /> : userInitial.toUpperCase()}
               <div
                 className="avatar-upload-btn"
+                role="button"
+                tabIndex={0}
+                aria-label="Upload avatar"
                 onClick={() => fileInputRef.current?.click()}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
               >
                 {uploading ? "..." : "UPLOAD"}
               </div>
@@ -237,7 +217,7 @@ export default function Profile() {
               ref={fileInputRef}
               onChange={handleFileUpload}
               style={{ display: 'none' }}
-              accept="image/*"
+              accept="image/png,image/jpeg,image/webp"
             />
             <h1 style={{ fontSize: '1.2rem', margin: '10px 0 4px' }}>{fullName || "Developer"}</h1>
             <p style={{ color: 'var(--color-border-subtle)', fontSize: '0.85rem' }}>{user.email}</p>
@@ -388,8 +368,9 @@ export default function Profile() {
 
               <form className="login-form" onSubmit={handleUpdateProfile}>
                 <div className="form-group">
-                  <label>Display Name</label>
+                  <label htmlFor="profile-full-name">Display Name</label>
                   <input
+                    id="profile-full-name"
                     type="text"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
@@ -398,9 +379,10 @@ export default function Profile() {
                 </div>
 
                 <div className="form-group">
-                  <label>Identity Portrait</label>
+                  <label htmlFor="profile-avatar-url">Identity Portrait</label>
                   <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
                     <input
+                      id="profile-avatar-url"
                       type="text"
                       value={avatarUrl}
                       onChange={(e) => setAvatarUrl(e.target.value)}

@@ -25,7 +25,18 @@ export function UserProfile({ user, onLogout, onBack, setActivePanel, activePane
     <div style={{ position: "relative" }} ref={menuRef}>
       <div
         className="profile-trigger-new"
+        role="button"
+        tabIndex={0}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        aria-label="Open account menu"
         onClick={() => setMenuOpen(!menuOpen)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setMenuOpen(!menuOpen);
+          }
+        }}
         style={{
           display: 'flex',
           alignItems: 'center',

@@ -10,6 +10,7 @@ import { python } from '@codemirror/lang-python';
 import { cpp } from '@codemirror/lang-cpp';
 import { java } from '@codemirror/lang-java';
 import { vscodeDark } from '@uiw/codemirror-theme-vscode';
+import { getRecordDetails } from "../../lib/reviewRecord.js";
 
 const languageOptions = [
   {
@@ -173,40 +174,6 @@ function detectLanguageFromFileName(fileName) {
   return null;
 }
 
-function getRecordDetails(record) {
-  const result = record.result || {};
-  const findingsCount = Array.isArray(result.issues) ? result.issues.length : (result.findings?.length || 0);
-  const score = Number.isFinite(Number(result.score)) ? Number(result.score) : 80;
-
-  let lang = "JavaScript";
-  let fileName = "code_review.js";
-  const codeSnippet = String(record.code || "");
-  if (codeSnippet.includes("#include") || codeSnippet.includes("std::")) {
-    lang = "C++";
-    fileName = "inventory_manager.cpp";
-  } else if (codeSnippet.includes("def ") || (codeSnippet.includes("import ") && codeSnippet.includes(":"))) {
-    lang = "Python";
-    fileName = "metrics_processor.py";
-  } else if (codeSnippet.includes("public class ") || codeSnippet.includes("System.out.")) {
-    lang = "Java";
-    fileName = "UserService.java";
-  } else if (codeSnippet.includes("#include <stdio.h>") || codeSnippet.includes("char*")) {
-    lang = "C";
-    fileName = "config_parser.c";
-  } else if (codeSnippet.includes("calculateCartTotal") || codeSnippet.includes("cartItems")) {
-    lang = "JavaScript";
-    fileName = "cartService.js";
-  }
-
-  const dateStr = new Date(record.created_at).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric"
-  });
-
-  return { findingsCount, score, lang, fileName, dateStr };
-}
-
 export function CodeIntegrityEngine({ onBack, user, onLogout }) {
   const location = useLocation();
   const [selectedLanguage, setSelectedLanguage] = useState(defaultLanguage);
@@ -217,8 +184,10 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
   const [error, setError] = useState("");
   const [history, setHistory] = useState([]);
   const [activePanel, setActivePanel] = useState("dashboard");
+  const [needsSignIn, setNeedsSignIn] = useState(false);
 
   const fileInputRef = useRef(null);
+  const pendingRecordRef = useRef(null);
 
   // Open historical review when passed via navigation state from Profile (Phase 7)
   useEffect(() => {
@@ -272,7 +241,8 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
       .from("reviews")
       .select("*")
       .eq("user_id", user.id)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .limit(50);
 
     if (!error) setHistory(data);
   }, [user]);
@@ -301,6 +271,24 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
   };
 
   const [historyWarning, setHistoryWarning] = useState("");
+
+  const saveReviewRecord = async (record) => {
+    pendingRecordRef.current = record;
+    try {
+      const { error: dbError } = await supabase.from("reviews").insert([record]);
+      if (dbError) {
+        console.warn("[CodeIntegrityEngine] Non-blocking history save failure:", dbError);
+        setHistoryWarning("Review complete. Analysis generated successfully, but couldn't save to history.");
+        return;
+      }
+      pendingRecordRef.current = null;
+      setHistoryWarning("");
+      fetchHistory();
+    } catch (dbEx) {
+      console.warn("[CodeIntegrityEngine] Non-blocking history save exception:", dbEx);
+      setHistoryWarning("Review complete. Analysis generated successfully, but couldn't save to history.");
+    }
+  };
 
   const handleLanguageUpdate = (lang) => {
     setSelectedLanguage(lang);
@@ -350,7 +338,10 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
     const targetCode = (typeof codeToAnalyze === 'string' && codeToAnalyze) ? codeToAnalyze : code;
     setStatus("loading");
     setError("");
+    setNeedsSignIn(false);
     setHistoryWarning("");
+
+    const authError = (message) => Object.assign(new Error(message), { requiresSignIn: true });
 
     try {
       // 1. Retrieve current Supabase access token (Part 8 & 9 & 14)
@@ -369,7 +360,7 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
       }
 
       if (!session?.access_token) {
-        throw new Error("Your session has expired. Please sign in again.");
+        throw authError("Your session has expired. Please sign in again.");
       }
 
       const headers = {
@@ -386,7 +377,7 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
         res = await fetch("/api/review", {
           method: "POST",
           headers,
-          body: JSON.stringify({ code: targetCode }),
+          body: JSON.stringify({ code: targetCode, language: selectedLanguage.id }),
           signal: controller.signal
         });
       } catch (netErr) {
@@ -405,6 +396,9 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
       try {
         payload = JSON.parse(raw);
       } catch {
+        if (res.status === 504) {
+          throw new Error("The review took too long to complete. Try a smaller code sample.");
+        }
         throw new Error("The review service returned an unexpected response format. Please try again.");
       }
 
@@ -414,7 +408,7 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
           throw new Error(payload.error?.message || payload.error || "Code is too large or invalid for review.");
         }
         if (res.status === 401) {
-          throw new Error("Your session has expired. Please sign in again.");
+          throw authError("Your session has expired. Please sign in again.");
         }
         if (res.status === 429) {
           throw new Error(payload.error?.message || "AI review quota is temporarily unavailable. Please try again later.");
@@ -437,32 +431,19 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
 
       // 6. Non-blocking History Persistence (Part 6 & 7: Supabase failure must NOT destroy AI review)
       if (user) {
-        (async () => {
-          try {
-            const { error: dbError } = await supabase.from("reviews").insert([
-              {
-                user_id: user.id,
-                code: targetCode,
-                result: reviewData
-              }
-            ]);
-
-            if (dbError) {
-              console.warn("[CodeIntegrityEngine] Non-blocking history save failure:", dbError);
-              setHistoryWarning("Review complete. Analysis generated successfully, but couldn't save to history.");
-            } else {
-              fetchHistory();
-            }
-          } catch (dbEx) {
-            console.warn("[CodeIntegrityEngine] Non-blocking history save exception:", dbEx);
-            setHistoryWarning("Review complete. Analysis generated successfully, but couldn't save to history.");
-          }
-        })();
+        saveReviewRecord({
+          user_id: user.id,
+          code: targetCode,
+          result: reviewData,
+          language: selectedLanguage.id,
+          file_name: currentFileName
+        });
       }
 
     } catch (err) {
       console.error("[CodeIntegrityEngine] Analysis error:", err);
       setError(err.message || "An unexpected error occurred during review.");
+      setNeedsSignIn(Boolean(err.requiresSignIn));
       setStatus("error");
     }
   }
@@ -470,7 +451,7 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
   return (
     <div className="engine-shell no-sidebar">
       <div className="hero-bg-overlay" style={{ opacity: 0.1, position: 'fixed', zIndex: 0 }}></div>
-      {status === "loading" && <AnalysisLoader filename={selectedLanguage.fileName} />}
+      {status === "loading" && <AnalysisLoader filename={currentFileName} />}
 
       <section className="engine-workspace" style={{ position: 'relative', zIndex: 10 }}>
         <header className="engine-topbar">
@@ -514,14 +495,8 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
                   className="ghost-button"
                   style={{ fontSize: "0.75rem", padding: "4px 12px", borderColor: "rgba(255, 145, 0, 0.4)", color: "#ffb74d" }}
                   onClick={() => {
-                    if (user && analysis) {
-                      supabase.from("reviews").insert([{ user_id: user.id, code, result: analysis }])
-                        .then(({ error: retryErr }) => {
-                          if (!retryErr) {
-                            setHistoryWarning("");
-                            fetchHistory();
-                          }
-                        });
+                    if (pendingRecordRef.current) {
+                      saveReviewRecord(pendingRecordRef.current);
                     }
                   }}
                 >
@@ -532,6 +507,7 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
             <Analytics
               analysis={analysis}
               originalCode={code}
+              language={selectedLanguage.id}
               onExit={onBack}
               loading={status === "loading"}
               onAnalyze={(newCode) => {
@@ -585,7 +561,7 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
                       </p>
                     </div>
                     <div style={{ display: "flex", gap: "10px" }}>
-                      {error.toLowerCase().includes("session") || error.toLowerCase().includes("sign in") ? (
+                      {needsSignIn ? (
                         <button
                           type="button"
                           className="primary-button"
@@ -836,7 +812,7 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
                 <div className="history-list">
                   {history.length > 0 ? (
                     history.map((h) => {
-                      const { findingsCount, score, lang, fileName, dateStr } = getRecordDetails(h);
+                      const { findingsCount, score, lang, languageId, fileName, dateStr } = getRecordDetails(h);
                       return (
                         <article 
                           key={h.id} 
@@ -846,7 +822,7 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
                             setAnalysis(h.result);
                             setCode(h.code);
                             setCurrentFileName(fileName);
-                            const detected = detectLanguageFromFileName(fileName);
+                            const detected = languageOptions.find((l) => l.id === languageId);
                             if (detected) setSelectedLanguage(detected);
                             setActivePanel("analytics");
                             setStatus("complete");

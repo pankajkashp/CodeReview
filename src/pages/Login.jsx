@@ -72,8 +72,9 @@ export default function Login() {
 
         <form className="login-form" onSubmit={handleSubmit}>
           <div className="form-group">
-            <label>Email Terminal</label>
+            <label htmlFor="login-email">Email Terminal</label>
             <input
+              id="login-email"
               type="email"
               placeholder="name@domain.com"
               value={email}
@@ -83,8 +84,9 @@ export default function Login() {
           </div>
 
           <div className="form-group">
-            <label>Passcode</label>
+            <label htmlFor="login-password">Passcode</label>
             <input
+              id="login-password"
               type="password"
               placeholder="••••••••"
               value={password}
