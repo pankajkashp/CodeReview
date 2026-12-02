@@ -11,6 +11,9 @@ import { cpp } from '@codemirror/lang-cpp';
 import { java } from '@codemirror/lang-java';
 import { vscodeDark } from '@uiw/codemirror-theme-vscode';
 import { getRecordDetails } from "../../lib/reviewRecord.js";
+import { useScrolled } from "../../lib/useScrolled.js";
+import { SiteBackground } from "../background/SiteBackground.jsx";
+import { BrandMark } from "../layout/BrandMark.jsx";
 
 const languageOptions = [
   {
@@ -176,6 +179,7 @@ function detectLanguageFromFileName(fileName) {
 
 export function CodeIntegrityEngine({ onBack, user, onLogout }) {
   const location = useLocation();
+  const scrolled = useScrolled();
   const [selectedLanguage, setSelectedLanguage] = useState(defaultLanguage);
   const [currentFileName, setCurrentFileName] = useState(defaultLanguage.fileName);
   const [code, setCode] = useState(defaultLanguage.template);
@@ -450,16 +454,16 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
 
   return (
     <div className="engine-shell no-sidebar">
-      <div className="hero-bg-overlay" style={{ opacity: 0.1, position: 'fixed', zIndex: 0 }}></div>
+      <SiteBackground />
       {status === "loading" && <AnalysisLoader filename={currentFileName} />}
 
       <section className="engine-workspace" style={{ position: 'relative', zIndex: 10 }}>
-        <header className="engine-topbar">
-          <div className="engine-brand">
-            <strong>CODE INTEGRITY</strong>
-            <span>CORE ENGINE v4.2</span>
-          </div>
-          <div className="engine-icons" style={{ marginLeft: 'auto' }}>
+        <header className={`engine-topbar ${scrolled ? "is-scrolled" : ""}`}>
+          <button type="button" className="engine-brand" onClick={onBack} aria-label="CodeSage home">
+            <BrandMark />
+            <span>CodeSage</span>
+          </button>
+          <div className="engine-icons">
             <UserProfile 
               user={user} 
               onLogout={onLogout} 
@@ -500,7 +504,7 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
                     }
                   }}
                 >
-                  Retry Save
+                  Retry save
                 </button>
               </div>
             )}
@@ -508,6 +512,7 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
               analysis={analysis}
               originalCode={code}
               language={selectedLanguage.id}
+              fileName={currentFileName}
               onExit={onBack}
               loading={status === "loading"}
               onAnalyze={(newCode) => {
@@ -522,15 +527,15 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
             {activePanel === "dashboard" && (
               <>
                 <section className="workspace-page-header">
-                  <div className="workspace-status-eyebrow">
-                    <span>AI CODE ANALYSIS</span>
-                    <span className="workspace-status-dot">● SYSTEM READY</span>
-                  </div>
+                  <span className="eyebrow-pill">
+                    <span className="eyebrow-dot" aria-hidden="true" />
+                    New review
+                  </span>
                   <h1 className="workspace-headline">
-                    <span className="workspace-headline-accent">Deep Logic</span> Review.
+                    Paste your code. <span className="text-gradient">Find what breaks.</span>
                   </h1>
                   <p className="workspace-subtitle">
-                    Initialize the neural engine to analyze your code for structural integrity, security vulnerabilities, and logic optimizations.
+                    Bugs, edge cases and slow loops, flagged line by line. You get the fixed file back, ready to copy.
                   </p>
                 </section>
                 {status === "error" && error && (
@@ -554,7 +559,7 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
                         display: "block",
                         marginBottom: "4px"
                       }}>
-                        ANALYSIS FAILED
+                        That review didn't go through
                       </strong>
                       <p style={{ margin: 0, color: "rgba(255,255,255,0.9)", fontSize: "0.88rem", lineHeight: "1.5" }}>
                         {error || "We couldn't complete this review. Your code has been preserved in the editor."}
@@ -587,14 +592,11 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
                   </div>
                 )}
 
-                <div className="workspace-label">SOURCE CODE</div>
-
                 <section className="analysis-workspace">
                   <div className="workspace-editor-header">
                     <div className="weh-left">
-                      <span className="weh-dot">●</span>
-                      <span className="weh-filename">{currentFileName.toUpperCase()}</span>
-                      <span className="weh-badge">{selectedLanguage.label.toUpperCase()}</span>
+                      <span className="weh-filename">{currentFileName}</span>
+                      <span className="weh-badge">{selectedLanguage.label}</span>
                     </div>
                     <div className="weh-right">
                       <input 
@@ -616,7 +618,7 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
                           <polyline points="17 8 12 3 7 8" />
                           <line x1="12" y1="3" x2="12" y2="15" />
                         </svg>
-                        IMPORT FILE
+                        Import file
                       </button>
                       <button 
                         type="button" 
@@ -624,7 +626,7 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
                         onClick={handleResetToExample}
                         title={`Load default ${selectedLanguage.label} application example`}
                       >
-                        LOAD EXAMPLE
+                        Load example
                       </button>
                       {code.trim() && (
                         <button 
@@ -633,7 +635,7 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
                           onClick={handleClearEditor}
                           title="Clear editor contents"
                         >
-                          CLEAR
+                          Clear
                         </button>
                       )}
                     </div>
@@ -650,7 +652,7 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
                           className={selectedLanguage.id === lang.id ? "workspace-tab active" : "workspace-tab"}
                           onClick={() => handleLanguageUpdate(lang)}
                         >
-                          {lang.label.toUpperCase()}
+                          {lang.label}
                         </button>
                       ))}
                     </div>
@@ -684,13 +686,13 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
                           marginBottom: "8px",
                           textTransform: "uppercase"
                         }}>
-                          ● PASTE YOUR CODE
+                          Nothing here yet
                         </div>
                         <h3 style={{ margin: "0 0 8px", color: "#FFFFFF", fontSize: "1.18rem", fontWeight: "700", letterSpacing: "-0.01em" }}>
-                          Ready for Logic & Structure Review
+                          Drop in some code to review
                         </h3>
                         <p style={{ fontSize: "0.85rem", lineHeight: "1.55", margin: "0 0 16px", color: "rgba(220, 235, 255, 0.7)" }}>
-                          Paste any {selectedLanguage.label} function, class, service, or application code directly into the editor, or load a realistic example below.
+                          Paste a {selectedLanguage.label} function, a class or a whole file. Or load an example and watch it work.
                         </p>
                         <div style={{ display: "flex", justifyContent: "center", gap: "10px", flexWrap: "wrap" }}>
                           <button
@@ -699,7 +701,7 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
                             style={{ fontSize: "0.78rem", padding: "7px 16px", border: "1px solid rgba(0, 229, 255, 0.4)", color: "#00E5FF" }}
                             onClick={() => handleResetToExample()}
                           >
-                            Load {selectedLanguage.label} Example
+                            Load {selectedLanguage.label} example
                           </button>
                           <button
                             type="button"
@@ -754,39 +756,26 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
 
                   <div className="workspace-editor-footer">
                     <div className="wef-left">
-                      <span className="wef-item">LINES: <strong className="wef-val">{lineCount}</strong></span>
-                      <span className="wef-separator">|</span>
-                      <span className="wef-item">CHARS: <strong className="wef-val">{code.length}</strong></span>
-                      <span className="wef-separator">|</span>
-                      <span className="wef-item">LANG: <strong className="wef-val">{selectedLanguage.label.toUpperCase()}</strong></span>
-                    </div>
-                    <div className="wef-center">
-                      <span className="wef-item">UTF-8</span>
-                      <span className="wef-separator">|</span>
-                      <span className="wef-item">LF</span>
+                      <span className="wef-item">{lineCount} {lineCount === 1 ? "line" : "lines"}</span>
+                      <span className="wef-separator">·</span>
+                      <span className="wef-item">{code.length.toLocaleString()} / 50,000 characters</span>
                     </div>
                     <div className="wef-right">
-                      <span className={`wef-status ${status === "loading" ? "running" : "ready"}`}>
-                        ● {status === "loading" ? "ANALYZING" : "READY"}
-                      </span>
                       
                       <button 
                         type="button"
                         className="workspace-analyze-btn"
                         onClick={() => analyzeCode()} 
                         disabled={status === "loading" || !code.trim()}
-                        aria-label="Run AI code analysis"
+                        aria-label="Review my code"
                       >
                         {status === "loading" ? (
                           <>
                             <div className="tire-loader" style={{ width: '14px', height: '14px', border: '2px solid rgba(0,229,255,0.3)', borderTop: '2px solid #00E5FF', animation: 'tire-spin 1s linear infinite' }}></div>
-                            <span>ANALYZING CODE...</span>
+                            <span>Reviewing…</span>
                           </>
                         ) : (
-                          <>
-                            <span className="wab-icon">✦</span>
-                            <span>RUN AI ANALYSIS</span>
-                          </>
+                          <span>Review my code</span>
                         )}
                       </button>
 
@@ -799,14 +788,14 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
             {activePanel === "history" && (
               <section className="history-panel" style={{ animation: 'fadeIn 0.4s ease' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-                  <h2 style={{ margin: 0 }}>Review History</h2>
+                  <h2 style={{ margin: 0 }}>Your reviews</h2>
                   <button 
                     type="button"
                     className="ghost-button"
                     style={{ fontSize: "0.78rem", padding: "6px 14px" }}
                     onClick={() => setActivePanel("dashboard")}
                   >
-                    ← Back to Editor
+                    Back to editor
                   </button>
                 </div>
                 <div className="history-list">
@@ -833,7 +822,7 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
                               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
                                 <span style={{ color: '#00E5FF', fontSize: '0.7rem' }}>●</span>
                                 <strong style={{ color: '#FFFFFF', fontSize: '0.92rem', fontFamily: "'JetBrains Mono', monospace" }}>
-                                  {fileName.toUpperCase()}
+                                  {fileName}
                                 </strong>
                               </div>
                               <div style={{ fontSize: '0.8rem', color: 'rgba(220, 235, 255, 0.65)', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -848,7 +837,7 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                               <span style={{ color: '#00E5FF', fontSize: '0.78rem', fontWeight: '700' }}>
-                                VIEW →
+                                Open
                               </span>
                               <button 
                                 type="button"
@@ -867,10 +856,10 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
                   ) : (
                     <div className="history-empty" style={{ textAlign: 'center', padding: '48px 20px' }}>
                       <div style={{ color: '#00E5FF', fontSize: '0.8rem', fontWeight: '800', letterSpacing: '0.1em', marginBottom: '8px' }}>
-                        NO REVIEW HISTORY
+                        Nothing reviewed yet
                       </div>
                       <p style={{ color: 'rgba(220, 235, 255, 0.65)', fontSize: '0.9rem', marginBottom: '16px' }}>
-                        Run your first analysis in the engine to create a review.
+                        Every review you run lands here, so you can come back to it later.
                       </p>
                       <button
                         type="button"
@@ -878,7 +867,7 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
                         style={{ padding: '8px 20px', fontSize: '0.8rem' }}
                         onClick={() => setActivePanel("dashboard")}
                       >
-                        RUN AN ANALYSIS
+                        Review some code
                       </button>
                     </div>
                   )}

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import supabase from "../lib/supabaseClient.js";
 import { getFriendlyAuthErrorMessage } from "../lib/authErrors.js";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import "../styles/login.css";
 
 export default function Login() {
@@ -29,7 +29,7 @@ export default function Login() {
           }
         });
         if (signUpError) throw signUpError;
-        setSuccessMsg("Verification email sent! Please check your inbox 🚀");
+        setSuccessMsg("Check your inbox for a link to confirm your email.");
       } else {
         const { error: signInError } = await supabase.auth.signInWithPassword({
           email,
@@ -53,30 +53,29 @@ export default function Login() {
   return (
     <div className="login-shell">
 
-      {/* 🌌 BACKGROUND LAYER */}
-      <div className="login-bg">
-        
-        
-      </div>
+      <Link to="/" className="login-brand">
+        <span className="brand-glyph" aria-hidden="true">◇</span>
+        <span>CodeSage</span>
+      </Link>
 
-      {/* 💠 LOGIN CARD */}
       <div className="login-card">
         <header className="login-header">
-          <h1>{isSignUp ? "Initialize Account" : "Access Console"}</h1>
+          <h1>{isSignUp ? "Create your account" : "Sign in to CodeSage"}</h1>
           <p>
             {isSignUp
-              ? "Create your developer credentials"
-              : "Enter your security clearance"}
+              ? "Start reviewing your code in a minute."
+              : "Welcome back. Pick up where you left off."}
           </p>
         </header>
 
         <form className="login-form" onSubmit={handleSubmit}>
           <div className="form-group">
-            <label htmlFor="login-email">Email Terminal</label>
+            <label htmlFor="login-email">Email</label>
             <input
               id="login-email"
               type="email"
-              placeholder="name@domain.com"
+              placeholder="you@example.com"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -84,11 +83,13 @@ export default function Login() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="login-password">Passcode</label>
+            <label htmlFor="login-password">Password</label>
             <input
               id="login-password"
               type="password"
-              placeholder="••••••••"
+              placeholder="At least 6 characters"
+              autoComplete={isSignUp ? "new-password" : "current-password"}
+              minLength={6}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -97,14 +98,14 @@ export default function Login() {
 
           <button className="login-submit" type="submit" disabled={loading}>
             {loading
-              ? "AUTHENTICATING..."
+              ? "Please wait…"
               : isSignUp
-                ? "CREATE ACCOUNT"
-                : "SIGN IN"}
+                ? "Create account"
+                : "Sign in"}
           </button>
 
           {(error || successMsg) && (
-            <div className="login-feedback">
+            <div className={`login-feedback ${error ? "is-error" : "is-success"}`} role="status">
               {error || successMsg}
             </div>
           )}
@@ -112,6 +113,7 @@ export default function Login() {
 
         <footer className="login-footer">
           <button
+            type="button"
             onClick={() => {
               setIsSignUp(!isSignUp);
               setError("");
@@ -119,8 +121,8 @@ export default function Login() {
             }}
           >
             {isSignUp
-              ? "Already secured? Sign In"
-              : "Need clearance? Create Account"}
+              ? "Already have an account? Sign in"
+              : "New to CodeSage? Create an account"}
           </button>
         </footer>
       </div>

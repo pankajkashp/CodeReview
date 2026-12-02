@@ -61,7 +61,7 @@ class AnalyticsErrorBoundary extends React.Component {
   }
 }
 
-export function Analytics({ analysis = {}, originalCode = "", language = null, onBackToDashboard }) {
+export function Analytics({ analysis = {}, originalCode = "", language = null, fileName = "", onBackToDashboard }) {
   const [copyState, setCopyState] = React.useState("");
   const copyTimerRef = React.useRef(null);
 
@@ -116,10 +116,10 @@ export function Analytics({ analysis = {}, originalCode = "", language = null, o
   };
 
   const getScoreStatus = (score) => {
-    if (score >= 90) return { label: "EXCELLENT", color: "#00e676" };
-    if (score >= 75) return { label: "GOOD", color: "#00E5FF" };
-    if (score >= 50) return { label: "NEEDS IMPROVEMENT", color: "#ffb300" };
-    return { label: "CRITICAL", color: "#ff1744" };
+    if (score >= 90) return { label: "Excellent", color: "#34D399" };
+    if (score >= 75) return { label: "Good", color: "#22D3EE" };
+    if (score >= 50) return { label: "Needs work", color: "#FBBF24" };
+    return { label: "Critical issues", color: "#F87171" };
   };
   const scoreStatus = getScoreStatus(model.score || 0);
 
@@ -154,7 +154,7 @@ export function Analytics({ analysis = {}, originalCode = "", language = null, o
   const langUpper = (model.language || "code").toUpperCase();
   const getDisplayFilename = (lang) => {
     switch (lang?.toLowerCase()) {
-      case "cpp": case "c++": return "twoSum.cpp";
+      case "cpp": case "c++": return "solution.cpp";
       case "python": case "py": return "solution.py";
       case "java": return "Solution.java";
       case "c": return "solution.c";
@@ -162,7 +162,7 @@ export function Analytics({ analysis = {}, originalCode = "", language = null, o
       default: return "solution.js";
     }
   };
-  const displayFileName = getDisplayFilename(model.language);
+  const displayFileName = fileName || getDisplayFilename(model.language);
 
   // Prepare aligned rows for synchronized line-by-line full file rendering
   const alignedRows = React.useMemo(() => {
@@ -194,11 +194,17 @@ export function Analytics({ analysis = {}, originalCode = "", language = null, o
                 </svg>
               </div>
               <div>
-                <h1 className="rph-title">CODE COMPARISON</h1>
+                <h1 className="rph-title">
+                  {isNoChanges ? (
+                    <>Clean. <span className="text-gradient">Nothing to fix.</span></>
+                  ) : (
+                    <>Here&apos;s <span className="text-gradient">what to fix.</span></>
+                  )}
+                </h1>
                 <p className="rph-subtitle">
                   {isNoChanges
-                    ? "Review complete — No meaningful changes recommended"
-                    : "Review and compare your code with AI improvements"}
+                    ? "No bugs or slow spots worth changing in this file."
+                    : "Red lines go out, green lines come in. Copy the fixed file when you're happy with it."}
                 </p>
               </div>
             </div>
@@ -213,16 +219,16 @@ export function Analytics({ analysis = {}, originalCode = "", language = null, o
                ============================================================== */
             <div className="optimal-code-wrapper">
               <div className="optimal-code-banner">
-                <div className="ocb-badge">✓ CODE LOOKS GOOD</div>
-                <h2 className="ocb-title">No meaningful changes are recommended.</h2>
-                <p className="ocb-desc">Your code is already clean and efficient.</p>
+                <div className="ocb-badge">Looks good</div>
+                <h2 className="ocb-title">Ship it.</h2>
+                <p className="ocb-desc">The review didn't find bugs or performance problems worth fixing in this file.</p>
               </div>
 
               <div className="code-diff-panel single-optimal-panel">
                 <div className="cdp-header">
                   <div className="cdp-title">
                     <span className="dot dot-green">●</span>
-                    <span>ORIGINAL CODE · FULL SOURCE</span>
+                    <span>Your code</span>
                   </div>
                   <div className="cdp-meta">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -263,7 +269,7 @@ export function Analytics({ analysis = {}, originalCode = "", language = null, o
                 <div className="cdp-header">
                   <div className="cdp-title">
                     <span className="dot dot-red">●</span>
-                    <span>ORIGINAL CODE</span>
+                    <span>Original</span>
                   </div>
                   <div className="cdp-meta">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -311,7 +317,7 @@ export function Analytics({ analysis = {}, originalCode = "", language = null, o
                 <div className="cdp-header">
                   <div className="cdp-title">
                     <span className="dot dot-green">●</span>
-                    <span>IMPROVED CODE</span>
+                    <span>Improved</span>
                   </div>
                   <div className="cdp-meta">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -364,7 +370,7 @@ export function Analytics({ analysis = {}, originalCode = "", language = null, o
                     <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
                     <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
                   </svg>
-                  {copyState === "Optimized copied" ? "✓ COPIED" : "COPY IMPROVED CODE"}
+                  {copyState === "Optimized copied" ? "Copied" : "Copy improved code"}
                 </button>
                 <button
                   type="button"
@@ -391,7 +397,7 @@ export function Analytics({ analysis = {}, originalCode = "", language = null, o
                     <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
                     <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
                   </svg>
-                  {copyState === "Original copied" ? "✓ COPIED" : "COPY CURRENT CODE"}
+                  {copyState === "Original copied" ? "Copied" : "Copy code"}
                 </button>
               </>
             )}
@@ -405,7 +411,7 @@ export function Analytics({ analysis = {}, originalCode = "", language = null, o
                 <line x1="19" y1="12" x2="5" y2="12" />
                 <polyline points="12 19 5 12 12 5" />
               </svg>
-              BACK TO EDITOR
+              Back to editor
             </button>
           </div>
 
@@ -413,7 +419,7 @@ export function Analytics({ analysis = {}, originalCode = "", language = null, o
           <section className="metrics-four-grid" aria-label="Review Metrics">
             {/* CARD 1: SCORE */}
             <div className="metric-box-compact">
-              <span className="mbc-label">SCORE</span>
+              <span className="mbc-label">Score</span>
               <div className="mbc-value-group">
                 <strong className="mbc-val" style={{ color: scoreStatus.color }}>
                   {model.score || "—"}
@@ -427,43 +433,43 @@ export function Analytics({ analysis = {}, originalCode = "", language = null, o
 
             {/* CARD 2: TIME */}
             <div className="metric-box-compact">
-              <span className="mbc-label">TIME</span>
+              <span className="mbc-label">Time complexity</span>
               <div className="mbc-value-group">
                 <strong className="mbc-val mono">
                   {model.timeComplexityDelta || model.timeComplexity || "O(1)"}
                 </strong>
               </div>
-              <span className="mbc-status" style={{ color: model.timeComplexityDelta ? "#00e676" : "#60a5fa" }}>
-                {model.timeComplexityDelta ? "IMPROVED" : "OPTIMAL"}
+              <span className="mbc-status" style={{ color: model.timeComplexityDelta ? "#34D399" : "#9CA3AF" }}>
+                {model.timeComplexityDelta ? "Improved" : "Unchanged"}
               </span>
             </div>
 
             {/* CARD 3: SPACE */}
             <div className="metric-box-compact">
-              <span className="mbc-label">SPACE</span>
+              <span className="mbc-label">Space complexity</span>
               <div className="mbc-value-group">
                 <strong className="mbc-val mono">
                   {model.spaceComplexityDelta || model.spaceComplexity || "O(1)"}
                 </strong>
               </div>
-              <span className="mbc-status" style={{ color: model.spaceComplexityDelta ? "#00e676" : "#a78bfa" }}>
-                {model.spaceComplexityDelta ? "IMPROVED" : "OPTIMAL"}
+              <span className="mbc-status" style={{ color: model.spaceComplexityDelta ? "#34D399" : "#9CA3AF" }}>
+                {model.spaceComplexityDelta ? "Improved" : "Unchanged"}
               </span>
             </div>
 
             {/* CARD 4: CHANGES */}
             <div className="metric-box-compact">
-              <span className="mbc-label">CHANGES</span>
+              <span className="mbc-label">Findings</span>
               <div className="mbc-value-group">
                 <strong className="mbc-val">
                   {isNoChanges ? "0" : `${model.findings?.length || 1}`}
                 </strong>
                 <span className="mbc-sub">
-                  {isNoChanges ? "changes" : ((model.findings?.length || 1) === 1 ? "finding" : "findings")}
+                  {(isNoChanges ? 0 : (model.findings?.length || 1)) === 1 ? "finding" : "findings"}
                 </span>
               </div>
-              <span className="mbc-status" style={{ color: isNoChanges ? "#00e676" : "#00E5FF" }}>
-                {isNoChanges ? "ALREADY OPTIMAL" : `${model.diffStats?.changedLines || 1} lines updated`}
+              <span className="mbc-status" style={{ color: "#9CA3AF" }}>
+                {isNoChanges ? "No lines changed" : `${model.diffStats?.changedLines || 1} lines changed`}
               </span>
             </div>
           </section>
@@ -474,7 +480,7 @@ export function Analytics({ analysis = {}, originalCode = "", language = null, o
           ) : (
             <div id="key-findings" className="optimal-findings-notice">
               <span className="dot dot-green">●</span>
-              <span>No critical bottlenecks or structural issues detected. All standards satisfied.</span>
+              <span>No bugs, edge cases or performance problems found.</span>
             </div>
           )}
 

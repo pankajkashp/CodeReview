@@ -76,7 +76,7 @@ export default function Profile() {
 
     setSaving(false);
     if (updateError) setError(updateError.message);
-    else setSuccess("Identity Updated Successfully!");
+    else setSuccess("Profile saved.");
   };
 
   const handleFileUpload = async (e) => {
@@ -133,7 +133,7 @@ export default function Profile() {
 
       if (updateError) throw updateError;
 
-      setSuccess("Identity Portrait Uploaded!");
+      setSuccess("Photo updated.");
     } catch (err) {
       console.error("Upload Error:", err);
       setError(err.message || "Failed to upload image. Ensure bucket policies allow uploads.");
@@ -144,7 +144,7 @@ export default function Profile() {
 
   const deleteHistoryRecord = async (e, id) => {
     e.stopPropagation();
-    if (!confirm("De-authorize and delete this record permanently?")) return;
+    if (!confirm("Delete this review? This can't be undone.")) return;
 
     const { error } = await supabase
       .from("reviews")
@@ -160,7 +160,7 @@ export default function Profile() {
 
   if (loading) return (
     <div className="profile-shell" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div className="loader-text">Initializing Identity Terminal...</div>
+      <div className="loader-text">Loading…</div>
     </div>
   );
 
@@ -188,7 +188,7 @@ export default function Profile() {
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M19 12H5M12 19l-7-7 7-7" />
         </svg>
-        Return to Engine Dashboard
+        Back to editor
       </button>
 
       <div className="profile-container">
@@ -209,7 +209,7 @@ export default function Profile() {
                   }
                 }}
               >
-                {uploading ? "..." : "UPLOAD"}
+                {uploading ? "…" : "Change"}
               </div>
             </div>
             <input
@@ -219,7 +219,7 @@ export default function Profile() {
               style={{ display: 'none' }}
               accept="image/png,image/jpeg,image/webp"
             />
-            <h1 style={{ fontSize: '1.2rem', margin: '10px 0 4px' }}>{fullName || "Developer"}</h1>
+            <h1 style={{ fontSize: '1.2rem', margin: '10px 0 4px' }}>{fullName || "Your profile"}</h1>
             <p style={{ color: 'var(--color-border-subtle)', fontSize: '0.85rem' }}>{user.email}</p>
           </div>
 
@@ -229,14 +229,14 @@ export default function Profile() {
               className={activeTab === "history" ? "active" : ""}
               onClick={() => setActiveTab("history")}
             >
-              Analysis History
+              History
             </button>
             <button
               type="button"
               className={activeTab === "settings" ? "active" : ""}
               onClick={() => setActiveTab("settings")}
             >
-              Account Settings
+              Settings
             </button>
             <button
               type="button"
@@ -261,7 +261,7 @@ export default function Profile() {
                 <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
                 <line x1="12" y1="2" x2="12" y2="12"></line>
               </svg>
-              Sign Out
+              Sign out
             </button>
           </nav>
         </aside>
@@ -270,8 +270,8 @@ export default function Profile() {
           {activeTab === "history" ? (
             <section className="history-card" style={{ background: 'var(--color-bg-surface)' }}>
               <header className="card-header">
-                <h2>Security Log</h2>
-                <p>Tracked records of your source code integrity reviews.</p>
+                <h2>Review history</h2>
+                <p>Your 50 most recent reviews.</p>
               </header>
 
               <div className="history-list">
@@ -315,7 +315,7 @@ export default function Profile() {
                             fontWeight: '700',
                             letterSpacing: '0.06em'
                           }}>
-                            VIEW →
+                            Open
                           </span>
                           <button
                             type="button"
@@ -342,7 +342,7 @@ export default function Profile() {
                 ) : (
                   <div className="history-empty" style={{ textAlign: 'center', padding: '40px 20px' }}>
                     <div style={{ color: 'var(--color-accent-primary, #00E5FF)', fontSize: '0.8rem', fontWeight: '800', letterSpacing: '0.1em', marginBottom: '8px' }}>
-                      NO REVIEWS YET
+                      No reviews yet
                     </div>
                     <p style={{ color: 'rgba(220, 235, 255, 0.65)', fontSize: '0.9rem', marginBottom: '16px' }}>
                       Your completed CodeSage reviews will appear here.
@@ -362,24 +362,24 @@ export default function Profile() {
           ) : (
             <section className="settings-card" style={{ background: 'var(--color-bg-surface)' }}>
               <header className="card-header">
-                <h2>Account Configuration</h2>
-                <p>Maintain your developer identity and security preferences.</p>
+                <h2>Settings</h2>
+                <p>Update your name and profile photo.</p>
               </header>
 
               <form className="login-form" onSubmit={handleUpdateProfile}>
                 <div className="form-group">
-                  <label htmlFor="profile-full-name">Display Name</label>
+                  <label htmlFor="profile-full-name">Name</label>
                   <input
                     id="profile-full-name"
                     type="text"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Enter full name"
+                    placeholder="Your name"
                   />
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="profile-avatar-url">Identity Portrait</label>
+                  <label htmlFor="profile-avatar-url">Profile photo URL</label>
                   <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
                     <input
                       id="profile-avatar-url"
@@ -400,7 +400,7 @@ export default function Profile() {
                       }}
                       disabled={uploading}
                     >
-                      {uploading ? "..." : "UPLOAD FILE"}
+                      {uploading ? "Uploading…" : "Upload photo"}
                     </button>
                   </div>
                   <p style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', marginTop: '5px' }}>
@@ -414,7 +414,7 @@ export default function Profile() {
                   disabled={saving || uploading}
                   style={{ marginTop: '20px' }}
                 >
-                  {saving ? "SAVING..." : "UPDATE IDENTITY"}
+                  {saving ? "Saving…" : "Save changes"}
                 </button>
 
                 {error && (

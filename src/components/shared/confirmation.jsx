@@ -51,9 +51,9 @@ export default function Confirm() {
           <path d="M20 6L9 17L4 12" />
         </svg>
       </div>
-      <h1 style={{ fontSize: '2.4rem', fontWeight: '900', marginBottom: '8px' }}>Identity Verified</h1>
+      <h1 style={{ fontSize: '2.4rem', fontWeight: '900', marginBottom: '8px' }}>Email confirmed</h1>
       <p style={{ color: 'var(--color-text-muted)', fontSize: '1.1rem', maxWidth: '440px' }}>
-        Your account is now fully secured. Redirecting to engine terminal...
+        Your account is ready. Taking you to the editor…
       </p>
 
       <button

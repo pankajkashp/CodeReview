@@ -1193,8 +1193,8 @@ function KeyFindingsSection({ findings = [], onJumpToHunk }) {
     <section className="key-findings-section" id="key-findings">
       <div className="findings-header">
         <div className="findings-title-group">
-          <span className="findings-eyebrow">KEY FINDINGS</span>
-          <h2>Critical Observations & Bottlenecks</h2>
+          <span className="findings-eyebrow">Findings</span>
+          <h2>What to fix</h2>
         </div>
         <span className="findings-count-badge">
           {findings.length} {findings.length === 1 ? "Finding" : "Findings"}
@@ -1919,9 +1919,9 @@ function AdditionalInsightsSection({ model }) {
 
   return (
     <SectionShell
-      eyebrow="DEEP ANALYSIS"
-      title="Additional Insights & Learning"
-      description="Supporting context on edge cases, algorithmic patterns, and code maintainability."
+      eyebrow="More detail"
+      title="Edge cases and notes"
+      description="Edge cases to watch for, the pattern used, and what the code does well."
       className="insights-section"
       defaultOpen={false}
     >

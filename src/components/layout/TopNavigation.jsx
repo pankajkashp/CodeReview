@@ -1,56 +1,37 @@
 import { UserProfile } from "../shared/UserProfile.jsx";
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
+import { BrandMark } from "./BrandMark.jsx";
+import { useScrolled } from "../../lib/useScrolled.js";
 
 export function TopNavigation({ user, onLoginClick, onLogout }) {
-
+  const scrolled = useScrolled();
 
   return (
-    <header className="top-navigation">
-      <Link className="brand" to="/">
-        <span className="brand-glyph">◇</span>
-        <span style={{ fontSize: "20px" }}>CodeSage</span>
+    <header className={`top-navigation ${scrolled ? "is-scrolled" : ""}`}>
+      <Link className="brand" to="/" aria-label="CodeSage home">
+        <BrandMark />
+        <span className="brand-name">CodeSage</span>
       </Link>
 
-      <nav style={{ display: 'flex', gap: '30px', alignItems: 'center' }}>
-        <Link to="/about" style={{ 
-          fontSize: '0.8rem', 
-          fontWeight: '700', 
-          color: 'var(--color-text-secondary)', 
-          textTransform: 'uppercase', 
-          letterSpacing: '1px',
-          transition: 'color 0.3s'
-        }} className="nav-link-hover">
+      <nav aria-label="Main">
+        <NavLink to="/about" className="nav-link">
           About
-        </Link>
+        </NavLink>
         {user && (
-          <Link to="/dashboard" style={{ 
-            fontSize: '0.8rem', 
-            fontWeight: '700', 
-            color: 'var(--color-text-secondary)', 
-            textTransform: 'uppercase', 
-            letterSpacing: '1px',
-            transition: 'color 0.3s'
-          }} className="nav-link-hover">
+          <NavLink to="/dashboard" className="nav-link">
             Dashboard
-          </Link>
+          </NavLink>
         )}
-        <div className="nav-actions" style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-
+        <div className="nav-actions">
           {user ? (
             <UserProfile user={user} onLogout={onLogout} />
           ) : (
-            <button className="primary-btn pulse" onClick={onLoginClick}>
-              Login / Signup
+            <button type="button" className="nav-signin-btn" onClick={onLoginClick}>
+              Sign in
             </button>
           )}
         </div>
       </nav>
-
-      <style>{`
-        .nav-link-hover:hover {
-          color: var(--color-accent-primary) !important;
-        }
-      `}</style>
     </header>
   );
 }

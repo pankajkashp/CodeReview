@@ -40,13 +40,13 @@ export default function Logout() {
               <path d="M8 12L11 15L16 9" />
             </svg>
           </div>
-          <h1>Session Terminated</h1>
-          <p>You have been safely logged out of CodeSage.</p>
+          <h1>You're signed out</h1>
+          <p>See you next time.</p>
         </header>
 
         <div style={{ textAlign: 'center', marginTop: '24px' }}>
           <p style={{ color: 'var(--color-text-muted)', fontSize: '0.8rem' }}>
-            Session cleared. Returning to home...
+            Taking you back to the home page…
           </p>
           <button 
             type="button"
@@ -54,7 +54,7 @@ export default function Logout() {
             style={{ marginTop: '20px' }}
             onClick={() => navigate("/")}
           >
-            RETURN HOME
+            Go to home page
           </button>
         </div>
       </div>

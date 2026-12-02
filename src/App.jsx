@@ -3,9 +3,12 @@ import { useNavigate, useLocation } from "react-router-dom";
 import supabase from "./lib/supabaseClient.js";
 
 import { Hero } from "./components/layout/Hero.jsx";
+import { Features } from "./components/layout/Features.jsx";
 import { TopNavigation } from "./components/layout/TopNavigation.jsx";
-import { Preloader } from "./components/layout/Preloader.jsx";
 import { About } from "./pages/About.jsx";
+import { PageLoading } from "./components/layout/PageLoading.jsx";
+import { SiteBackground } from "./components/background/SiteBackground.jsx";
+import { useSmoothScroll } from "./lib/useSmoothScroll.js";
 
 const CodeIntegrityEngine = lazy(() =>
   import("./components/dashboard/CodeIntegrityEngine.jsx").then((m) => ({ default: m.CodeIntegrityEngine }))
@@ -16,6 +19,9 @@ export default function App() {
   const location = useLocation();
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const isMarketingPage = location.pathname !== "/dashboard";
+
+  useSmoothScroll(isMarketingPage);
 
   // ✅ AUTH INITIALIZATION & SINGLE LISTENER (Part 3 & Part 4)
   useEffect(() => {
@@ -77,98 +83,38 @@ export default function App() {
 
   // If on /dashboard and session is still resolving, show clean loading state instead of bouncing to landing
   if (authLoading && location.pathname === "/dashboard") {
-    return (
-      <div style={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "#080c14",
-        color: "#00E5FF",
-        fontFamily: "'JetBrains Mono', monospace",
-        fontSize: "0.85rem",
-        letterSpacing: "0.1em"
-      }}>
-        <div style={{ textAlign: "center" }}>
-          <div style={{
-            width: "32px",
-            height: "32px",
-            border: "2px solid rgba(0, 229, 255, 0.2)",
-            borderTop: "2px solid #00E5FF",
-            borderRadius: "50%",
-            animation: "spin 0.8s linear infinite",
-            margin: "0 auto 16px"
-          }} />
-          <span>RESTORING SECURITY SESSION...</span>
-        </div>
-      </div>
-    );
+    return <PageLoading />;
   }
 
   return (
-    <>
-      <Preloader>
-        <div className="app-root-animate">
+    <div className="app-root-animate">
+      {location.pathname === "/dashboard" && user ? (
+        <Suspense fallback={<PageLoading />}>
+          <CodeIntegrityEngine
+            user={user}
+            onBack={() => navigate("/")}
+            onLogout={() => navigate("/logout")}
+          />
+        </Suspense>
+      ) : (
+        <div className="site-shell">
+          <SiteBackground />
+          <TopNavigation
+            user={user}
+            onLoginClick={handleLogin}
+            onLogout={() => navigate("/logout")}
+          />
 
-          {location.pathname === "/dashboard" && user ? (
-            <Suspense fallback={
-              <div style={{
-                minHeight: "100vh",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                background: "#080c14",
-                color: "#00E5FF",
-                fontFamily: "'JetBrains Mono', monospace",
-                fontSize: "0.82rem",
-                letterSpacing: "0.1em"
-              }}>
-                <div style={{ textAlign: "center" }}>
-                  <div style={{
-                    width: "32px",
-                    height: "32px",
-                    border: "2px solid rgba(0, 229, 255, 0.2)",
-                    borderTop: "2px solid #00E5FF",
-                    borderRadius: "50%",
-                    animation: "spin 0.8s linear infinite",
-                    margin: "0 auto 16px"
-                  }} />
-                  <span>INITIALIZING CODE ENGINE...</span>
-                </div>
-              </div>
-            }>
-              <CodeIntegrityEngine
-                user={user}
-                onBack={() => navigate("/")}
-                onLogout={() => navigate("/logout")}
-              />
-            </Suspense>
+          {location.pathname === "/about" ? (
+            <About onBack={() => navigate("/")} />
           ) : (
-            <div className="site-shell" style={{ 
-              minHeight: "100vh", 
-              height: location.pathname === "/about" ? "auto" : "100vh",
-              overflowY: location.pathname === "/about" ? "auto" : "hidden", 
-              position: 'relative' 
-            }}>
-              {/* 🌌 BACKGROUND STARS FOR LANDING */}
-                            
-
-              <TopNavigation
-                user={user}
-                onLoginClick={handleLogin}
-                onLogout={() => navigate("/logout")}
-              />
-
-              {location.pathname === "/about" ? (
-                <About onBack={() => navigate("/")} />
-              ) : (
-                <Hero onLaunch={handleLaunchEngine} />
-              )}
-            </div>
+            <>
+              <Hero onLaunch={handleLaunchEngine} />
+              <Features />
+            </>
           )}
-
         </div>
-      </Preloader>
-    </>
+      )}
+    </div>
   );
 }
