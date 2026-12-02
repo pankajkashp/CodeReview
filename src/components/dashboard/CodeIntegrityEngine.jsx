@@ -539,56 +539,20 @@ export function CodeIntegrityEngine({ onBack, user, onLogout }) {
                   </p>
                 </section>
                 {status === "error" && error && (
-                  <div className="workspace-error-alert" style={{
-                    background: "rgba(255, 23, 68, 0.12)",
-                    border: "1px solid rgba(255, 23, 68, 0.4)",
-                    borderRadius: "12px",
-                    padding: "16px 20px",
-                    marginBottom: "20px",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: "16px",
-                    flexWrap: "wrap"
-                  }}>
-                    <div>
-                      <strong style={{
-                        color: "var(--semantic-danger, #ff1744)",
-                        fontSize: "0.82rem",
-                        letterSpacing: "0.12em",
-                        display: "block",
-                        marginBottom: "4px"
-                      }}>
-                        That review didn't go through
-                      </strong>
-                      <p style={{ margin: 0, color: "rgba(255,255,255,0.9)", fontSize: "0.88rem", lineHeight: "1.5" }}>
-                        {error || "We couldn't complete this review. Your code has been preserved in the editor."}
-                      </p>
+                  <div className="workspace-error-alert" role="alert">
+                    <div className="workspace-error-text">
+                      <strong>That review didn&apos;t go through</strong>
+                      <p>{error || "We couldn't complete this review. Your code is still in the editor."}</p>
                     </div>
-                    <div style={{ display: "flex", gap: "10px" }}>
-                      {needsSignIn ? (
-                        <button
-                          type="button"
-                          className="primary-button"
-                          style={{ fontSize: "0.8rem", padding: "6px 16px" }}
-                          onClick={onLogout}
-                        >
-                          Sign in again
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="ghost-button"
-                          style={{
-                            borderColor: "rgba(255, 23, 68, 0.5)",
-                            color: "#ff8a80"
-                          }}
-                          onClick={() => analyzeCode()}
-                        >
-                          Try again
-                        </button>
-                      )}
-                    </div>
+                    {needsSignIn ? (
+                      <button type="button" className="workspace-error-btn" onClick={onLogout}>
+                        Sign in again
+                      </button>
+                    ) : (
+                      <button type="button" className="workspace-error-btn" onClick={() => analyzeCode()}>
+                        Try again
+                      </button>
+                    )}
                   </div>
                 )}
 

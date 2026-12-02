@@ -4,6 +4,8 @@ import supabase from "./lib/supabaseClient.js";
 
 import { Hero } from "./components/layout/Hero.jsx";
 import { Features } from "./components/layout/Features.jsx";
+import { ClosingCta } from "./components/layout/ClosingCta.jsx";
+import { SiteFooter } from "./components/layout/SiteFooter.jsx";
 import { TopNavigation } from "./components/layout/TopNavigation.jsx";
 import { About } from "./pages/About.jsx";
 import { PageLoading } from "./components/layout/PageLoading.jsx";
@@ -111,8 +113,10 @@ export default function App() {
             <>
               <Hero onLaunch={handleLaunchEngine} />
               <Features />
+              <ClosingCta onLaunch={handleLaunchEngine} />
             </>
           )}
+          <SiteFooter />
         </div>
       )}
     </div>

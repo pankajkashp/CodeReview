@@ -1,61 +1,61 @@
-import { GoogleGenerativeAI, SchemaType } from "@google/generative-ai";
+import { GoogleGenAI, Type } from "@google/genai";
 import process from "node:process";
 
-const REVIEW_SCHEMA = {
-  type: SchemaType.OBJECT,
+export const REVIEW_SCHEMA = {
+  type: Type.OBJECT,
   properties: {
     score: {
-      type: SchemaType.INTEGER,
+      type: Type.INTEGER,
       description: "Code quality score between 0 and 100. Optimal, clean code scores 90-100."
     },
     summary: {
-      type: SchemaType.STRING,
+      type: Type.STRING,
       description: "Concise summary of code quality and key findings in 1-2 natural sentences."
     },
     hasImprovements: {
-      type: SchemaType.BOOLEAN,
+      type: Type.BOOLEAN,
       description: "True ONLY if meaningful improvements or bug fixes exist. False if code is already correct and reasonably efficient."
     },
     patternDetected: {
-      type: SchemaType.STRING,
+      type: Type.STRING,
       description: "Algorithmic pattern or structure identified (e.g. 'Hash Map / Single Pass', 'Two Pointers')."
     },
     whyBetter: {
-      type: SchemaType.STRING,
+      type: Type.STRING,
       description: "Concise 1-2 sentences explaining why the change improves performance/correctness, or why the current solution is already optimal."
     },
-    oldTimeComplexity: { type: SchemaType.STRING },
-    newTimeComplexity: { type: SchemaType.STRING },
-    oldSpaceComplexity: { type: SchemaType.STRING },
-    newSpaceComplexity: { type: SchemaType.STRING },
+    oldTimeComplexity: { type: Type.STRING },
+    newTimeComplexity: { type: Type.STRING },
+    oldSpaceComplexity: { type: Type.STRING },
+    newSpaceComplexity: { type: Type.STRING },
     strengths: {
-      type: SchemaType.ARRAY,
-      items: { type: SchemaType.STRING },
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
       description: "1-3 concise strengths of the submitted code."
     },
     issues: {
-      type: SchemaType.ARRAY,
+      type: Type.ARRAY,
       items: {
-        type: SchemaType.OBJECT,
+        type: Type.OBJECT,
         properties: {
-          title: { type: SchemaType.STRING },
-          lineRange: { type: SchemaType.STRING, description: "Relevant line numbers, e.g. 'lines 2-4' or 'line 5'." },
-          why: { type: SchemaType.STRING, description: "Why this is an issue (1 concise sentence)." },
-          suggestion: { type: SchemaType.STRING, description: "Specific actionable fix (1-2 sentences)." },
-          before: { type: SchemaType.STRING, description: "Exact snippet from original code." },
-          after: { type: SchemaType.STRING, description: "Exact replacement snippet." }
+          title: { type: Type.STRING },
+          lineRange: { type: Type.STRING, description: "Relevant line numbers, e.g. 'lines 2-4' or 'line 5'." },
+          why: { type: Type.STRING, description: "Why this is an issue (1 concise sentence)." },
+          suggestion: { type: Type.STRING, description: "Specific actionable fix (1-2 sentences)." },
+          before: { type: Type.STRING, description: "Exact snippet from original code." },
+          after: { type: Type.STRING, description: "Exact replacement snippet." }
         },
         required: ["title", "lineRange", "why", "suggestion"]
       },
       description: "Meaningful issues found, ordered by priority (bugs > security > performance > edge cases > clarity). Empty array if none."
     },
     missedEdgeCases: {
-      type: SchemaType.ARRAY,
-      items: { type: SchemaType.STRING },
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
       description: "Specific realistic edge cases not handled. Empty array if none."
     },
     improvedCode: {
-      type: SchemaType.STRING,
+      type: Type.STRING,
       description: "Full optimized code ONLY when hasImprovements is true. If hasImprovements is false, return empty string ''."
     }
   },
@@ -168,35 +168,36 @@ export function extractJson(text) {
 
 export function parseGeminiError(err) {
   const msg = err?.message || String(err);
+  const code = typeof err?.status === "number" ? err.status : null;
   let status = 500;
   let cleanMessage = "Gemini analysis failed.";
 
-  if (err?.status === 504 || msg.includes("too long") || msg.includes("timeout") || msg.includes("504")) {
+  if (code === 504 || err?.name === "AbortError" || msg.includes("too long") || msg.includes("timeout") || msg.includes("504")) {
     status = 504;
     cleanMessage = "The review took too long to complete. Try a smaller code sample.";
-  } else if (msg.includes("429") || msg.includes("RESOURCE_EXHAUSTED") || msg.includes("quota")) {
+  } else if (code === 429 || msg.includes("429") || msg.includes("RESOURCE_EXHAUSTED") || msg.includes("quota")) {
     status = 429;
     cleanMessage = "AI review quota is temporarily unavailable. Please try again later.";
-  } else if (msg.includes("503") || msg.includes("UNAVAILABLE") || msg.includes("high demand") || msg.includes("overloaded")) {
+  } else if (code === 503 || msg.includes("503") || msg.includes("UNAVAILABLE") || msg.includes("high demand") || msg.includes("overloaded")) {
     status = 503;
     cleanMessage = "The review service is temporarily unavailable. Please try again shortly.";
-  } else if (msg.includes("500") || msg.includes("502") || msg.includes("fetch failed")) {
+  } else if (code === 500 || code === 502 || msg.includes("500") || msg.includes("502") || msg.includes("fetch failed")) {
     status = 502;
     cleanMessage = "Temporary network error communicating with review service. Please try again.";
-  } else if (msg.includes("404") || msg.toLowerCase().includes("not found")) {
+  } else if (code === 404 || msg.includes("404") || /not[ _]found/i.test(msg)) {
     status = 502;
     cleanMessage = "The review model is currently unavailable. Please try again shortly.";
-  } else if (msg.includes("401") || msg.includes("API_KEY_INVALID")) {
+  } else if (code === 401 || msg.includes("401") || msg.includes("API_KEY_INVALID")) {
     status = 401;
     cleanMessage = "Invalid or unconfigured AI service credentials.";
-  } else if (msg.includes("403") || msg.includes("PERMISSION_DENIED")) {
+  } else if (code === 403 || msg.includes("403") || msg.includes("PERMISSION_DENIED")) {
     status = 403;
     cleanMessage = "Permission denied for AI service.";
-  } else if (msg.includes("400") || msg.includes("INVALID_ARGUMENT")) {
+  } else if (code === 400 || msg.includes("400") || msg.includes("INVALID_ARGUMENT")) {
     status = 400;
     cleanMessage = "Invalid input or code format for review.";
   } else {
-    cleanMessage = msg.replace(/\[GoogleGenerativeAI Error\]:\s*/g, "").slice(0, 200);
+    cleanMessage = msg.slice(0, 200);
   }
 
   const error = new Error(cleanMessage);
@@ -211,7 +212,7 @@ export function isTransientError(parsedError) {
   return TRANSIENT_STATUSES.includes(parsedError?.status);
 }
 
-const SYSTEM_INSTRUCTION = `You are a senior software architect doing a pragmatic, focused code review.
+export const SYSTEM_INSTRUCTION = `You are a senior software architect doing a pragmatic, focused code review.
 CORE PHILOSOPHY: Make the SMALLEST MEANINGFUL improvement. Never rewrite good code.
 
 SCORING (0 to 100):
@@ -248,55 +249,57 @@ CONCISENESS:
 CRITICAL CODE PRESERVATION:
 - Never run destructive formatting on code. Preserve multiline formatting, newlines, and original indentation depth.`;
 
-export async function analyzeCodeWithGemini(code, language = null) {
+const REVIEW_DEADLINE_MS = 50000;
+const ATTEMPT_TIMEOUT_MS = 20000;
+const MIN_ATTEMPT_MS = 3000;
+const RETRY_DELAYS_MS = [0, 600, 1200, 2000, 3000];
+
+export function buildAttemptPlan(primary, fallback) {
+  return [primary, primary, fallback, primary, fallback];
+}
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export async function analyzeCodeWithGemini(code, language = null, deps = {}) {
   const reqStart = Date.now();
   const apiKey = process.env.GEMINI_API_KEY;
 
-  if (!apiKey) {
+  if (!deps.client && !apiKey) {
     const err = new Error("GEMINI_API_KEY is not configured on the server.");
     err.status = 401;
     throw err;
   }
 
-  // Verified candidate models (Part 2 & Part 5-6)
-  const PRIMARY_MODEL = "gemini-3.5-flash-lite";
-  const FALLBACK_MODEL = "gemini-3.6-flash";
-  const genAI = new GoogleGenerativeAI(apiKey);
-
-  const getModelInstance = (modelName) => genAI.getGenerativeModel({
-    model: modelName,
-    generationConfig: {
-      responseMimeType: "application/json",
-      responseSchema: REVIEW_SCHEMA,
-      temperature: 0.1,
-      maxOutputTokens: 6000
-    },
-    systemInstruction: SYSTEM_INSTRUCTION
-  });
+  const PRIMARY_MODEL = process.env.GEMINI_PRIMARY_MODEL || "gemini-3.5-flash-lite";
+  const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-3.6-flash";
+  const ai = deps.client || new GoogleGenAI({ apiKey });
+  const sleep = deps.sleep || wait;
+  const deadlineMs = deps.deadlineMs ?? REVIEW_DEADLINE_MS;
 
   const languageLine = language ? `Language: ${language}\n` : "";
   const prompt = `${languageLine}Review the following code:\n\n${code}`;
 
-  // Maximum 2 models: Primary attempt + at most 1 Fallback attempt for transient/quota failures (Part 4 & 6)
-  const candidateModels = [
-    { name: PRIMARY_MODEL, timeoutMs: 20000 },
-    { name: FALLBACK_MODEL, timeoutMs: 28000 }
-  ];
+  const plan = buildAttemptPlan(PRIMARY_MODEL, FALLBACK_MODEL);
   let lastError = null;
 
-  for (let attempt = 0; attempt < candidateModels.length; attempt++) {
-    const { name: currentModel, timeoutMs } = candidateModels[attempt];
-    const isFallback = attempt > 0;
+  for (let attempt = 0; attempt < plan.length; attempt++) {
+    if (attempt > 0) await sleep(RETRY_DELAYS_MS[attempt]);
+
+    const remainingMs = deadlineMs - (Date.now() - reqStart);
+    if (remainingMs < MIN_ATTEMPT_MS) break;
+
+    const currentModel = plan[attempt];
+    const timeoutMs = Math.min(ATTEMPT_TIMEOUT_MS, remainingMs);
     const modelStart = Date.now();
 
-    console.log(`\n[API REVIEW] 🚀 Dispatching AI request to ${currentModel} (${isFallback ? "Fallback" : "Primary"}, max ${timeoutMs / 1000}s)`);
+    console.log(`\n[API REVIEW] 🚀 Attempt ${attempt + 1}/${plan.length}: ${currentModel} (max ${Math.round(timeoutMs / 1000)}s)`);
 
     try {
-      const model = getModelInstance(currentModel);
-
+      const controller = new AbortController();
       let timeoutHandle;
       const timeoutPromise = new Promise((_, reject) => {
         timeoutHandle = setTimeout(() => {
+          controller.abort();
           const timeoutErr = new Error("The review took too long to complete. Try a smaller code sample.");
           timeoutErr.status = 504;
           reject(timeoutErr);
@@ -304,14 +307,25 @@ export async function analyzeCodeWithGemini(code, language = null) {
       });
 
       const completion = await Promise.race([
-        model.generateContent(prompt),
+        ai.models.generateContent({
+          model: currentModel,
+          contents: prompt,
+          config: {
+            systemInstruction: SYSTEM_INSTRUCTION,
+            responseMimeType: "application/json",
+            responseSchema: REVIEW_SCHEMA,
+            temperature: 0.1,
+            maxOutputTokens: 6000,
+            abortSignal: controller.signal
+          }
+        }),
         timeoutPromise
       ]).finally(() => {
         clearTimeout(timeoutHandle);
       });
 
       const geminiDuration = Date.now() - modelStart;
-      const raw = completion.response.text();
+      const raw = completion.text ?? "";
       const parsed = extractJson(raw);
       const normalized = normalizeReviewResult(parsed, code);
       const totalDuration = Date.now() - reqStart;
@@ -330,19 +344,15 @@ export async function analyzeCodeWithGemini(code, language = null) {
         `[API REVIEW] ⚠️ ${currentModel} failed in ${geminiDuration}ms (Status: ${parsedError.status}): ${parsedError.message}`
       );
 
-      // Non-retryable errors (400, 401, 403) abort immediately without calling fallback
-      if (parsedError.status === 400 || parsedError.status === 401 || parsedError.status === 403) {
+      if (!isTransientError(parsedError)) {
         break;
       }
-
-      // If primary encountered a transient failure or 429 quota exhaustion, immediately invoke single fallback
-      if (!isFallback && isTransientError(parsedError)) {
-        console.log(`[API REVIEW] 🔄 Transient failure or quota limit on ${PRIMARY_MODEL}. Immediately invoking single fallback: ${FALLBACK_MODEL}...`);
-        continue;
-      }
-
-      break;
     }
+  }
+
+  if (!lastError) {
+    lastError = new Error("The review took too long to complete. Try a smaller code sample.");
+    lastError.status = 504;
   }
 
   const totalDuration = Date.now() - reqStart;
